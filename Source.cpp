@@ -16,6 +16,9 @@
 #include <Windows.h>
 #include "menu/imgui_notify.h"
 #include "cheatfile/cheat.hpp"
+#include "cheatfile/input/input_cli.hpp"
+#include "cheatfile/input/input_manager.hpp"
+#include "cheatfile/input/input_tests.hpp"
 
 bool show_demo_window = true;
 
@@ -79,22 +82,41 @@ void runGraphicsInterface()
     ImGui::SFML::Shutdown();
 }
 
-int main()
+int main(int argc, char** argv)
 {
+    const input::InputCliOptions inputOptions = input::parseInputCommandLine(argc, argv);
+    if (inputOptions.mode == input::InputRunMode::Help)
+    {
+        input::printInputHelp();
+        return 0;
+    }
+    if (inputOptions.mode == input::InputRunMode::Invalid)
+    {
+        std::cerr << "Input command-line error: " << inputOptions.error << "\n";
+        input::printInputHelp();
+        return 2;
+    }
+    if (inputOptions.mode == input::InputRunMode::UnitTests)
+        return input::runInputUnitTests();
+    if (inputOptions.mode == input::InputRunMode::Diagnostic)
+        return input::runInputDiagnostic(inputOptions);
+
     sdk_validation::RuntimeValidator::printStaticLayoutValidation();
-    dma._DMA();
 
-    if (!kmboxx.open(PortNumber, 115200))
-        std::cout << "can not connect to kmbox " << PortNumber << std::endl;
+    if (!input::initializeGlobalInput(inputOptions.config))
+    {
+        const input::InputBackendStatus status = input::globalInput().status();
+        std::cout << "[FAIL] input backend " << status.backend
+                  << " state=" << input::toString(status.state)
+                  << " detail=" << status.detail << "\n";
+    }
     else
-        std::cout << "successful connect kmbox " << PortNumber << std::endl;
+    {
+        const input::InputBackendStatus status = input::globalInput().status();
+        std::cout << "[PASS] input backend " << status.backend
+                  << " state=" << input::toString(status.state) << "\n";
+    }
 
-    std::thread dataThread(getAllDataloop);
-    dataThread.detach();
-    std::thread matrixThread(getMatrix);
-    matrixThread.detach();
-    std::thread keyStateThread(keydown_Loop);
-    keyStateThread.detach();
     std::thread aimThread(Aimbot);
     aimThread.detach();
 

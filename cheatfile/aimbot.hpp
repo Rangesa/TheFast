@@ -1,15 +1,13 @@
 #include <tchar.h>
 #include <iostream>
 #include <Windows.h>
-#include "kmbox.hpp"  
+#include "input/input_manager.hpp"
 #include "global.h"
 #include "mem.hpp"
 #include <thread>
 
 #include<array>
 #include "AimAssist.hpp"
-_com kmboxx;
-int PortNumber = 3;
 
 std::array<std::uint8_t, 256 * 2 / 8> key_state_bitmap;
 std::array<std::uint8_t, 256 / 8> key_state_recent_bitmap;
@@ -114,16 +112,7 @@ void MoveMouseTo(int targetX, int targetY, float speed) {
 	aim_sensitive = 1.f + (speed / 100.f);
 	x1 = x1 - int(float(x1) / aim_sensitive);
 	y1 = y1 - int(float(y1) / aim_sensitive);
-	char buff[1024];
-	
-	sprintf_s(buff, "km.move(%d,%d)\r\n", x1, y1);
-
-	kmboxx.write(buff);
-
-	Sleep(10);
- 
-	kmboxx.read(buff, sizeof(buff));
-
+	(void)input::globalInput().moveRelative(x1, y1);
 
 }
 

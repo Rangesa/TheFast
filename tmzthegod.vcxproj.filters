@@ -64,6 +64,9 @@
     <Filter Include="Header Files\cheatfile">
       <UniqueIdentifier>{038f9aae-a595-4f6b-857d-d215e4007a08}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Header Files\cheatfile\input">
+      <UniqueIdentifier>{f8d646a0-c3d0-4fdc-89bc-6de44a2a7d89}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Header Files\util\vmmdll">
       <UniqueIdentifier>{0ae02d8b-18de-4fa0-b718-a3e182fd52c6}</UniqueIdentifier>
     </Filter>
@@ -71,6 +74,27 @@
   <ItemGroup>
     <ClCompile Include="Source.cpp">
       <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\input\backends.cpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\input\input_cli.cpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\input\input_manager.cpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\input\input_tests.cpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\input\kmbox_protocol.cpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\input\makcu_protocol.cpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\input\transport.cpp">
+      <Filter>Header Files\cheatfile\input</Filter>
     </ClCompile>
     <ClCompile Include="Dependencies\imgui-sfml\include\imgui.cpp">
       <Filter>Header Files\dependencies\imgui-sfml\imgui</Filter>
@@ -274,6 +298,30 @@
     </ClInclude>
     <ClInclude Include="cheatfile\validator.hpp">
       <Filter>Header Files\cheatfile</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\input\backends.hpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\input\input_cli.hpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\input\input_manager.hpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\input\input_tests.hpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\input\input_types.hpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\input\kmbox_protocol.hpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\input\makcu_protocol.hpp">
+      <Filter>Header Files\cheatfile\input</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\input\transport.hpp">
+      <Filter>Header Files\cheatfile\input</Filter>
     </ClInclude>
     <ClInclude Include="util\vmmdll\FileH.hpp">
       <Filter>Header Files\util\vmmdll</Filter>
