@@ -87,3 +87,33 @@ VMM startup resolves the process PID before attaching the reader.  The reader
 does not own a hardcoded process name; the application passes `Discovery.exe`
 as its process-selection input.  VMM/scatter handles are RAII-owned, and all
 VMMDLL operations sharing one acquisition session are serialized.
+
+## Final architecture
+
+The application now owns the memory reader, input manager, runtime state, and
+worker group.  `Source.cpp` only parses `ApplicationConfig`, constructs
+`Application`, and calls `run()`.
+
+```text
+Application
+  +-- IMemoryReader (VMM / Snapshot / Mock)
+  +-- InputManager (Null / Mock / MAKCU / KMBox)
+  +-- RuntimeContext
+  +-- RuntimeState snapshots
+  +-- WorkerGroup
+```
+
+Game, camera, render, input, and screen data are published as immutable
+snapshots.  Consumers receive the same state model for live VMM and offline
+snapshot replay; no global memory or input service is used by production
+parsers.  `thefast-tests.exe all-tests` covers input, memory, runtime state,
+and production replay paths without VMM.dll, FPGA, a game process, or input
+hardware.
+
+Architecture documentation is in [`docs/architecture.md`](docs/architecture.md).
+The local regression gate is [`scripts/verify.ps1`](scripts/verify.ps1), and
+the Windows CI workflow is [`.github/workflows/verify.yml`](.github/workflows/verify.yml).
+
+Game-layout items that were previously unresolved (GWorld, GameState, current
+health, camera cache, bones, and ComponentToWorld) remain unresolved; this
+pass changes ownership and testability only.
