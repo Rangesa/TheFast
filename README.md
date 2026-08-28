@@ -21,12 +21,28 @@ If you have questions or would like to discuss the project, feel free to join th
 [Discord](https://discord.gg/mgZEZM3vz6)
 
 Special thanks to Liv for the health bar design and RequestFX for the ImGui menu design.
+
 ## Input subsystem
 
 Input devices are selected at runtime through the device-independent input
 manager.  The default backend is `none`, which does not transmit input.
 
 ```powershell
+# Build the DMA application and the dependency-free test/diagnostic target.
+msbuild tmzthegod.sln /t:Build /p:Configuration=Release /p:Platform=x64
+
+# Run input, memory, Mock, Snapshot, and production replay tests without VMM.
+.\x64\Release\thefast-tests.exe all-tests
+
+# Run only the memory backend tests.
+.\x64\Release\thefast-tests.exe memory-tests
+
+# Replay a saved snapshot through the production parser/validator path.
+.\x64\Release\thefast-tests.exe replay --memory-backend snapshot --snapshot-file capture.tmzmem
+
+# Probe a real MAKCU without initializing memory/DMA code.
+# On the currently connected machine, Device Manager shows the CH343 as COM7.
+.\x64\Release\thefast-tests.exe --input-backend makcu --serial-port COM7 --serial-baud 115200
 
 # Run the normal application with a selected backend.
 .\x64\Release\tmzthegod.exe --input-backend makcu --serial-port COM7 --serial-baud 115200
@@ -38,6 +54,10 @@ Bluetooth virtual COM port.
 
 The active MAKCU protocol is limited to the repository-verified
 `km.version()\r\n`, `km.move(dx,dy)\r`, and optional `km.echo(0|1)\r` commands.
+The serial port has no default and must be supplied at runtime.  The
+dependency-free `thefast-tests.exe` target does not link the DMA or renderer
+subsystems.
+
 ## Memory reader subsystem
 
 Memory access is exposed through `memory::IMemoryReader`.  The VMM backend is
@@ -51,3 +71,19 @@ The same contract is available through `MockMemoryReader` and
 format described in `cheatfile/memory/snapshot_memory_reader.hpp`.  v1 files
 remain readable without metadata; v2 files can carry optional process/module
 metadata used by the explicit `moduleBase()` contract.  Snapshot/mock tests
+and production replay run from the dependency-free target:
+
+```powershell
+.\x64\Release\thefast-tests.exe all-tests
+```
+
+`RuntimeContext` owns the injected `IMemoryReader` reference used by the
+production parser and validator.  The VMM backend is created only by the
+application factory; offline replay does not initialize VMM, FPGA, or a live
+process.  A snapshot without a validated game-global root reports
+`UNRESOLVED` and never substitutes a guessed layout value.
+
+VMM startup resolves the process PID before attaching the reader.  The reader
+does not own a hardcoded process name; the application passes `Discovery.exe`
+as its process-selection input.  VMM/scatter handles are RAII-owned, and all
+VMMDLL operations sharing one acquisition session are serialized.

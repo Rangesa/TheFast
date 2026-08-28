@@ -127,6 +127,8 @@
     <Link>
       <SubSystem>NotSet</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <DelayLoadDLLs>VMM.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -144,6 +146,8 @@
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <DelayLoadDLLs>VMM.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
       <AdditionalLibraryDirectories>C:\Users\tmz\Desktop\imguidatat\dmathefinals\ImGUI-Advanced-Cheat-Menu-master\util\Direct3d;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
@@ -175,13 +179,18 @@
     <ClCompile Include="cheatfile\input\kmbox_protocol.cpp" />
     <ClCompile Include="cheatfile\input\makcu_protocol.cpp" />
     <ClCompile Include="cheatfile\input\transport.cpp" />
+    <ClCompile Include="cheatfile\memory\memory_cli.cpp" />
+    <ClCompile Include="cheatfile\memory\memory_diagnostics.cpp" />
+    <ClCompile Include="cheatfile\memory\memory_factory.cpp" />
     <ClCompile Include="cheatfile\memory\memory_tests.cpp" />
     <ClCompile Include="cheatfile\memory\mock_memory_reader.cpp" />
+    <ClCompile Include="cheatfile\memory\replay_diagnostic.cpp" />
     <ClCompile Include="cheatfile\memory\snapshot_memory_reader.cpp" />
     <ClCompile Include="cheatfile\memory\software_scatter_batch.cpp" />
     <ClCompile Include="cheatfile\memory\vmm_memory_reader.cpp" />
     <ClCompile Include="cheatfile\memory\vmm_scatter_batch.cpp" />
     <ClCompile Include="cheatfile\memory\vmm_session.cpp" />
+    <ClCompile Include="cheatfile\runtime_parser.cpp" />
     <ClCompile Include="util\ColorH.cpp" />
     <ClCompile Include="util\FileH.cpp" />
     <ClCompile Include="util\MH.cpp" />
@@ -209,15 +218,21 @@
     <ClInclude Include="cheatfile\input\makcu_protocol.hpp" />
     <ClInclude Include="cheatfile\input\transport.hpp" />
     <ClInclude Include="cheatfile\memory\memory_reader.hpp" />
+    <ClInclude Include="cheatfile\memory\memory_cli.hpp" />
+    <ClInclude Include="cheatfile\memory\memory_diagnostics.hpp" />
+    <ClInclude Include="cheatfile\memory\memory_factory.hpp" />
     <ClInclude Include="cheatfile\memory\memory_tests.hpp" />
     <ClInclude Include="cheatfile\memory\memory_types.hpp" />
     <ClInclude Include="cheatfile\memory\mock_memory_reader.hpp" />
+    <ClInclude Include="cheatfile\memory\replay_diagnostic.hpp" />
     <ClInclude Include="cheatfile\memory\scatter_batch.hpp" />
     <ClInclude Include="cheatfile\memory\snapshot_memory_reader.hpp" />
     <ClInclude Include="cheatfile\memory\software_scatter_batch.hpp" />
     <ClInclude Include="cheatfile\memory\vmm_memory_reader.hpp" />
     <ClInclude Include="cheatfile\memory\vmm_scatter_batch.hpp" />
     <ClInclude Include="cheatfile\memory\vmm_session.hpp" />
+    <ClInclude Include="cheatfile\runtime_context.hpp" />
+    <ClInclude Include="cheatfile\runtime_parser.hpp" />
     <ClInclude Include="Config.hpp" />
     <ClInclude Include="Dependencies\imgui-sfml\include\imconfig-SFML.h" />
     <ClInclude Include="Dependencies\imgui-sfml\include\imconfig.h" />

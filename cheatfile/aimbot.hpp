@@ -14,73 +14,17 @@ std::array<std::uint8_t, 256 / 8> key_state_recent_bitmap;
 bool is_key_down(std::uint8_t const vk) {
 	return key_state_bitmap[(vk * 2 / 8)] & 1 << vk % 4 * 2;
 }
-void keydown_Loop() {
-	int pid = 0;
-	int win = 0;
-	SIZE_T pcPIDs;
-	VMMDLL_PidList(dma.hVMM, nullptr, &pcPIDs);
-	DWORD* pPIDs = (DWORD*)new char[pcPIDs * 4];
-	VMMDLL_PidList(dma.hVMM, pPIDs, &pcPIDs);
-	PVMMDLL_MAP_EAT KeyState;
-	VMMDLL_MemFree(&KeyState);
-	PVMMDLL_MAP_MODULEENTRY mod;
-	VMMDLL_MemFree(&mod);
-	for (int i = 0; i < pcPIDs; i++) 
-	{
-		VMMDLL_PROCESS_INFORMATION ProcessInformation = { 0 };
-		ProcessInformation.magic = VMMDLL_PROCESS_INFORMATION_MAGIC;
-		ProcessInformation.wVersion = VMMDLL_PROCESS_INFORMATION_VERSION;
-		SIZE_T pcbProcessInformation = sizeof(VMMDLL_PROCESS_INFORMATION);
-		VMMDLL_ProcessGetInformation(dma.hVMM, pPIDs[i], &ProcessInformation, &pcbProcessInformation);
-		if (strcmp(ProcessInformation.szName, "csrss.exe") == 0) {
-			if (VMMDLL_Map_GetModuleFromNameU(dma.hVMM, pPIDs[i], (LPSTR)"win32ksgd.sys", &mod, VMMDLL_FLAG_NOCACHE)) {
-				pid = pPIDs[i];
-			}
-		}
-	}
-	if (pid == 0) {
-		win = 10;
-		for (int i = 0; i < pcPIDs; i++)
-		{
-			VMMDLL_PROCESS_INFORMATION ProcessInformation = { 0 };
-			ProcessInformation.magic = VMMDLL_PROCESS_INFORMATION_MAGIC;
-			ProcessInformation.wVersion = VMMDLL_PROCESS_INFORMATION_VERSION;
-			SIZE_T pcbProcessInformation = sizeof(VMMDLL_PROCESS_INFORMATION);
-			VMMDLL_ProcessGetInformation(dma.hVMM, pPIDs[i], &ProcessInformation, &pcbProcessInformation);
-			if (strcmp(ProcessInformation.szName, "csrss.exe") == 0) {
-				if (VMMDLL_Map_GetEATU(dma.hVMM, pPIDs[i], (LPSTR)"win32kbase.sys", &KeyState)) {
-					pid = pPIDs[i];
-				}
-			}
-		}
-
-	}
-	else {
-		win = 11;
-	}
-	DWORD64 base = 0;
-	if (win == 10) {
-		int kk = 1000;
-		while (base == 0) {
-			if (strcmp(KeyState->pMap[kk].uszFunction, "gafAsyncKeyState") == 0) {
-				base = KeyState->pMap[kk].vaFunction;
-				break;
-			}
-			kk++;
-		}
-	}
-	if (win == 11) {
-		DWORD64 gSessionGlobalSlots, ketaddress, inketaddress;
-		VMMDLL_MemReadEx(dma.hVMM, pid, mod->vaBase + 0x3110, (PBYTE)&gSessionGlobalSlots, sizeof(gSessionGlobalSlots), 0, VMMDLL_FLAG_NOCACHE);
-		VMMDLL_MemReadEx(dma.hVMM, pid, gSessionGlobalSlots, (PBYTE)&ketaddress, sizeof(ketaddress), 0, VMMDLL_FLAG_NOCACHE);
-		VMMDLL_MemReadEx(dma.hVMM, pid, ketaddress, (PBYTE)&inketaddress, sizeof(inketaddress), 0, VMMDLL_FLAG_NOCACHE);
-		base = inketaddress + 0x3690;
-	}
-
-
-	while (1) {
+void keydown_Loop(memory::IMemoryReader& memory) {
+	while (applicationRunning.load(std::memory_order_acquire)) {
 		auto prev_key_state_bitmap = key_state_bitmap;
-		VMMDLL_MemReadEx(dma.hVMM, pid, base, (PBYTE)&key_state_bitmap, sizeof(key_state_bitmap), 0, VMMDLL_FLAG_NOCACHE);
+		const auto result = memory.readKeyboardState();
+		if (!result.ok()) {
+			leftkey = 0;
+			rightkey = 0;
+			std::this_thread::sleep_for(std::chrono::milliseconds(100));
+			continue;
+		}
+		key_state_bitmap = result.value;
 		for (auto vk = 0u; vk < 256; ++vk) {
 			if ((key_state_bitmap[(vk * 2 / 8)] & 1 << vk % 4 * 2) &&
 				!(prev_key_state_bitmap[(vk * 2 / 8)] & 1 << vk % 4 * 2))
@@ -118,7 +62,7 @@ void MoveMouseTo(int targetX, int targetY, float speed) {
 
 void Aimbot() {
 
-	while (1) {
+	while (applicationRunning.load(std::memory_order_acquire)) {
 
 		std::this_thread::sleep_for(std::chrono::milliseconds(10));
 		int targetii = -1;

@@ -18,6 +18,7 @@ inline entitylist allplayer{};
 inline FMinimalViewInfo ViewInfo{};
 inline std::atomic_bool cameraReady{false};
 inline std::atomic_bool sdkWorldReady{false};
+inline std::atomic_bool applicationRunning{true};
 inline double distancess[kMaxTrackedPlayers]{};
 
 inline std::uint64_t UWorldf{};

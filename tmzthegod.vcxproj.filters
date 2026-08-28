@@ -99,10 +99,22 @@
     <ClCompile Include="cheatfile\input\transport.cpp">
       <Filter>Header Files\cheatfile\input</Filter>
     </ClCompile>
+    <ClCompile Include="cheatfile\memory\memory_cli.cpp">
+      <Filter>Header Files\cheatfile\memory</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\memory\memory_diagnostics.cpp">
+      <Filter>Header Files\cheatfile\memory</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\memory\memory_factory.cpp">
+      <Filter>Header Files\cheatfile\memory</Filter>
+    </ClCompile>
     <ClCompile Include="cheatfile\memory\memory_tests.cpp">
       <Filter>Header Files\cheatfile\memory</Filter>
     </ClCompile>
     <ClCompile Include="cheatfile\memory\mock_memory_reader.cpp">
+      <Filter>Header Files\cheatfile\memory</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\memory\replay_diagnostic.cpp">
       <Filter>Header Files\cheatfile\memory</Filter>
     </ClCompile>
     <ClCompile Include="cheatfile\memory\snapshot_memory_reader.cpp">
@@ -119,6 +131,9 @@
     </ClCompile>
     <ClCompile Include="cheatfile\memory\vmm_session.cpp">
       <Filter>Header Files\cheatfile\memory</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\runtime_parser.cpp">
+      <Filter>Header Files\cheatfile</Filter>
     </ClCompile>
     <ClCompile Include="Dependencies\imgui-sfml\include\imgui.cpp">
       <Filter>Header Files\dependencies\imgui-sfml\imgui</Filter>
@@ -350,6 +365,15 @@
     <ClInclude Include="cheatfile\memory\memory_reader.hpp">
       <Filter>Header Files\cheatfile\memory</Filter>
     </ClInclude>
+    <ClInclude Include="cheatfile\memory\memory_cli.hpp">
+      <Filter>Header Files\cheatfile\memory</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\memory\memory_diagnostics.hpp">
+      <Filter>Header Files\cheatfile\memory</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\memory\memory_factory.hpp">
+      <Filter>Header Files\cheatfile\memory</Filter>
+    </ClInclude>
     <ClInclude Include="cheatfile\memory\memory_tests.hpp">
       <Filter>Header Files\cheatfile\memory</Filter>
     </ClInclude>
@@ -357,6 +381,9 @@
       <Filter>Header Files\cheatfile\memory</Filter>
     </ClInclude>
     <ClInclude Include="cheatfile\memory\mock_memory_reader.hpp">
+      <Filter>Header Files\cheatfile\memory</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\memory\replay_diagnostic.hpp">
       <Filter>Header Files\cheatfile\memory</Filter>
     </ClInclude>
     <ClInclude Include="cheatfile\memory\scatter_batch.hpp">
@@ -376,6 +403,12 @@
     </ClInclude>
     <ClInclude Include="cheatfile\memory\vmm_session.hpp">
       <Filter>Header Files\cheatfile\memory</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\runtime_context.hpp">
+      <Filter>Header Files\cheatfile</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\runtime_parser.hpp">
+      <Filter>Header Files\cheatfile</Filter>
     </ClInclude>
     <ClInclude Include="util\vmmdll\FileH.hpp">
       <Filter>Header Files\util\vmmdll</Filter>

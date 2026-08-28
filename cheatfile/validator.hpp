@@ -34,7 +34,8 @@ namespace sdk_validation
 
     inline bool isPlausiblePointer(std::uint64_t value) noexcept
     {
-        return value >= 0x10000ULL && value <= 0x0000FFFFFFFFFFFFULL;
+        // Sanity only; a canonical value is not proof of a mapped object.
+        return memory::isReadableCandidateAddress(value);
     }
 
     inline bool isFinite(const FVector& value) noexcept
@@ -45,7 +46,7 @@ namespace sdk_validation
     class RuntimeValidator
     {
     public:
-        explicit RuntimeValidator(_DMAA& dma) : dma_(dma) {}
+        explicit RuntimeValidator(memory::IMemoryReader& reader) : reader_(reader) {}
 
         void report(Status status, const std::string& label, const std::string& detail) const
         {
@@ -61,11 +62,20 @@ namespace sdk_validation
         template <typename T>
         bool read(std::uint64_t address, T& value, const std::string& label) const
         {
-            if (!dma_.readMemoryChecked<T>(address, value))
+            const memory::ReadResult<T> result = reader_.read<T>(address);
+            if (!result.ok())
             {
-                report(Status::Fail, label, "read failed at 0x" + hex(address));
+                value = T{};
+                std::ostringstream detail;
+                detail << "read failed at 0x" << hex(address)
+                    << " error=" << memory::toString(result.error)
+                    << " bytes=" << result.bytesRead;
+                if (!result.detail.empty())
+                    detail << " (" << result.detail << ")";
+                report(Status::Fail, label, detail.str());
                 return false;
             }
+            value = result.value;
             return true;
         }
 
@@ -148,7 +158,7 @@ namespace sdk_validation
                 << " expected=0x" << expected << std::dec << std::endl;
         }
 
-        _DMAA& dma_;
+        memory::IMemoryReader& reader_;
         mutable std::mutex mutex_;
         mutable std::unordered_map<std::string, std::string> lastMessages_;
     };

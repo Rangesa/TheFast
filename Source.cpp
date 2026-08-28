@@ -14,11 +14,16 @@
 #include "ModuleManager.hpp"
 
 #include <Windows.h>
+#include <functional>
+#include <memory>
 #include "menu/imgui_notify.h"
 #include "cheatfile/cheat.hpp"
 #include "cheatfile/input/input_cli.hpp"
 #include "cheatfile/input/input_manager.hpp"
 #include "cheatfile/input/input_tests.hpp"
+#include "cheatfile/memory/memory_cli.hpp"
+#include "cheatfile/memory/memory_diagnostics.hpp"
+#include "cheatfile/memory/replay_diagnostic.hpp"
 
 bool show_demo_window = true;
 
@@ -39,7 +44,7 @@ void keyCheck()
     }
 }
 
-void runGraphicsInterface()
+void runGraphicsInterface(RuntimeContext& context)
 {
     const auto desktopMode = sf::VideoMode::getDesktopMode();
     (void)desktopMode;
@@ -64,7 +69,7 @@ void runGraphicsInterface()
         ImGui::SFML::Update(window, deltaClock.restart());
         keyCheck();
         window.clear(sf::Color::Black);
-        cheat();
+        cheat(context);
         Menu::render();
         if (Menu::isGUIVisible)
             Console::i().render();
@@ -84,6 +89,23 @@ void runGraphicsInterface()
 
 int main(int argc, char** argv)
 {
+    const memory::MemoryCliOptions memoryOptions =
+        memory::parseMemoryCommandLine(argc, argv);
+    if (memoryOptions.command == memory::MemoryCommand::Help)
+    {
+        input::printInputHelp();
+        memory::printMemoryHelp();
+        return 0;
+    }
+    if (memoryOptions.command == memory::MemoryCommand::Invalid)
+    {
+        std::cerr << "Memory command-line error: " << memoryOptions.error << "\n";
+        memory::printMemoryHelp();
+        return 2;
+    }
+    if (memoryOptions.command == memory::MemoryCommand::Replay)
+        return memory::runReplayDiagnostic(memoryOptions);
+
     const input::InputCliOptions inputOptions = input::parseInputCommandLine(argc, argv);
     if (inputOptions.mode == input::InputRunMode::Help)
     {
@@ -102,6 +124,29 @@ int main(int argc, char** argv)
         return input::runInputDiagnostic(inputOptions);
 
     sdk_validation::RuntimeValidator::printStaticLayoutValidation();
+    memory::MemoryReaderFactoryResult memoryResult =
+        memory::createMemoryReader(memoryOptions.config);
+    if (!memoryResult.ok())
+    {
+        std::cerr << "[FAIL] memory backend "
+                  << memory::toString(memoryOptions.config.backend)
+                  << " error=" << memory::toString(memoryResult.status.error)
+                  << " bytes=" << memoryResult.status.bytesRead;
+        if (!memoryResult.status.detail.empty())
+            std::cerr << " (" << memoryResult.status.detail << ")";
+        std::cerr << "\n";
+        return 1;
+    }
+    std::unique_ptr<memory::IMemoryReader> reader = std::move(memoryResult.reader);
+    RuntimeContext context(*reader, memoryOptions.config.vmm.processName);
+    applicationRunning.store(true, std::memory_order_release);
+    {
+        const memory::MemoryReaderStatus status = reader->status();
+        std::cout << "[PASS] memory backend=" << status.backend
+                  << " state=" << memory::toString(status.state)
+                  << " pid=" << status.target.pid << "\n";
+    }
+    memory::printMemoryDiagnostics(*reader, std::cout, context.moduleName);
 
     if (!input::initializeGlobalInput(inputOptions.config))
     {
@@ -117,10 +162,19 @@ int main(int argc, char** argv)
                   << " state=" << input::toString(status.state) << "\n";
     }
 
+    std::thread dataThread(getAllDataloop, std::ref(context));
+    std::thread matrixThread(getMatrix, std::ref(context));
+    std::thread keyStateThread(keydown_Loop, std::ref(context.memory));
     std::thread aimThread(Aimbot);
-    aimThread.detach();
 
-    std::thread guiThread(runGraphicsInterface);
+    std::thread guiThread(runGraphicsInterface, std::ref(context));
     guiThread.join();
+    applicationRunning.store(false, std::memory_order_release);
+    dataThread.join();
+    matrixThread.join();
+    keyStateThread.join();
+    aimThread.join();
+    memory::printMemoryDiagnostics(*reader, std::cout, context.moduleName);
+    input::shutdownGlobalInput();
     return 0;
 }
