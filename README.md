@@ -38,3 +38,16 @@ Bluetooth virtual COM port.
 
 The active MAKCU protocol is limited to the repository-verified
 `km.version()\r\n`, `km.move(dx,dy)\r`, and optional `km.echo(0|1)\r` commands.
+## Memory reader subsystem
+
+Memory access is exposed through `memory::IMemoryReader`.  The VMM backend is
+the only component that includes the VMMDLL implementation; parser and
+validator code consume `ReadResult<T>` and never treat a default value as a
+successful read.  Every request must be complete: zero-byte and partial reads
+are errors.
+
+The same contract is available through `MockMemoryReader` and
+`SnapshotMemoryReader`.  Snapshot files use the deterministic `TMZMEM01`
+format described in `cheatfile/memory/snapshot_memory_reader.hpp`.  v1 files
+remain readable without metadata; v2 files can carry optional process/module
+metadata used by the explicit `moduleBase()` contract.  Snapshot/mock tests
