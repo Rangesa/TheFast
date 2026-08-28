@@ -7,8 +7,14 @@
 #include <map>
 #include <string>
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
 #include <imgui.h>
 #include <WinUser.h>
+
+#include "runtime_state.hpp"
 
 inline void DrawRect(int x, int y, int w, int h, ImColor color, int thickness)
 {
@@ -101,26 +107,32 @@ public:
     }
 };
 
-inline void DrawHealthBar(DWORD sign, float maxHealth, float currentHealth,
+struct RenderTransientState
+{
+    std::map<DWORD, HealthBar> healthBars;
+    float rainbow{};
+};
+
+inline void DrawHealthBar(RenderTransientState& state, DWORD sign,
+    float maxHealth, float currentHealth,
     ImVec2 pos, ImVec2 size, bool horizontal)
 {
     if (!std::isfinite(maxHealth) || !std::isfinite(currentHealth) || maxHealth <= 0.0f)
         return;
 
-    static std::map<DWORD, HealthBar> bars;
-    HealthBar& bar = bars[sign];
+    HealthBar& bar = state.healthBars[sign];
     if (horizontal)
         bar.DrawHealthBar_Horizontal(maxHealth, currentHealth, pos, size);
     else
         bar.DrawHealthBar_Vertical(maxHealth, currentHealth, pos, size);
 }
 
-inline void drawFov(float radius)
+inline void drawFov(float radius, const runtime_state::ScreenMetrics& screen)
 {
-    if (!std::isfinite(radius) || radius <= 0.0f)
+    if (!screen.valid || !std::isfinite(radius) || radius <= 0.0f)
         return;
-    const float width = static_cast<float>(GetSystemMetrics(SM_CXSCREEN));
-    const float height = static_cast<float>(GetSystemMetrics(SM_CYSCREEN));
+    const float width = static_cast<float>(screen.width);
+    const float height = static_cast<float>(screen.height);
     ImGui::GetBackgroundDrawList()->AddCircle(ImVec2(width / 2.0f, height / 2.0f), radius,
         IM_COL32(255, 0, 0, 255));
 }
@@ -140,14 +152,15 @@ inline void DrawNormalBox(int x, int y, int w, int h, int borderPx, ImColor colo
 }
 
 inline void Drawplayerinfo(int x, int y, int w, int h, ImColor color, int thickness,
-    int i, float health, float maxHealth, int teamId, ImDrawList* drawList)
+    int i, float health, float maxHealth, int teamId, ImDrawList* drawList,
+    RenderTransientState& state)
 {
     if (drawList == nullptr)
         return;
     drawList->AddRect(ImVec2(static_cast<float>(x), static_cast<float>(y)),
         ImVec2(static_cast<float>(w), static_cast<float>(h)), color, 0.0f, 0,
         static_cast<float>(thickness));
-    DrawHealthBar(static_cast<DWORD>(i), maxHealth, health,
+    DrawHealthBar(state, static_cast<DWORD>(i), maxHealth, health,
         ImVec2(static_cast<float>(x - 6), static_cast<float>(y)),
         ImVec2(4.0f, static_cast<float>(h)), false);
 
@@ -167,14 +180,12 @@ inline ImColor GetRainbowColor(float speed, float& rainbow, float alpha = 255.0f
     return ImColor(color);
 }
 
-inline float rainbow = 0.0f;
-
-inline void RenderRainbowBox(ImDrawList* drawList, const ImVec2& boxPos,
-    const ImVec2& boxSize, float thickness, float speed)
+inline void RenderRainbowBox(RenderTransientState& state, ImDrawList* drawList,
+    const ImVec2& boxPos, const ImVec2& boxSize, float thickness, float speed)
 {
     if (drawList == nullptr)
         return;
-    const ImColor color = GetRainbowColor(speed, rainbow);
+    const ImColor color = GetRainbowColor(speed, state.rainbow);
     drawList->AddRect(boxPos, ImVec2(boxPos.x + boxSize.x, boxPos.y + boxSize.y),
         color, 0.0f, 0, thickness);
 }

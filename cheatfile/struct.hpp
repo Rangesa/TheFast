@@ -5,6 +5,10 @@
 #include <cmath>
 #include <limits>
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
 #include <d3d9types.h>
 #include <d3d9.h>
 #include <imgui.h>

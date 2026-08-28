@@ -4,30 +4,26 @@
 #include "mem.hpp"
 #include "struct.hpp"
 #include "offset.hpp"
-#include "global.h"
 #include "validator.hpp"
 #include "runtime_context.hpp"
 #include "runtime_parser.hpp"
+#include "runtime_state.hpp"
+#include "worker_group.hpp"
 #include "aimbot.hpp"
 
 #include "../ESP.hpp"
 #include "../Module.hpp"
 #include "../menu/Menu.hpp"
 
+#include <Windows.h>
+
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <iostream>
 #include <limits>
 #include <string>
-#include <thread>
-#include <iterator>
-#include <vector>
-
-inline ESP& espInstance = Singleton<ESP>::i();
-inline Transform view;
-inline Vec2 screenpos, headpos;
-inline DOUBLE viewMatrix[4][4]{};
+#include <utility>
 
 namespace sdk_runtime
 {
@@ -52,37 +48,37 @@ namespace sdk_runtime
         return context.validator.read(address, value, label);
     }
 
-    bool readRequiredPointer(RuntimeContext& context, std::uint64_t base,
-        std::uintptr_t offset,
-        std::uint64_t& value, const std::string& label)
+    inline bool readRequiredPointer(RuntimeContext& context, std::uint64_t base,
+        std::uintptr_t offset, std::uint64_t& value, const std::string& label)
     {
         if (!readField(context, base, offset, value, label))
             return false;
         return context.validator.pointer(value, label);
     }
 
-    bool readOptionalPointer(RuntimeContext& context, std::uint64_t base,
-        std::uintptr_t offset,
-        std::uint64_t& value, const std::string& label)
+    inline bool readOptionalPointer(RuntimeContext& context, std::uint64_t base,
+        std::uintptr_t offset, std::uint64_t& value, const std::string& label)
     {
         if (!readField(context, base, offset, value, label))
             return false;
         if (value == 0)
         {
-            context.validator.report(sdk_validation::Status::Unresolved, label, "null optional candidate");
+            context.validator.report(sdk_validation::Status::Unresolved, label,
+                "null optional candidate");
             return false;
         }
         return context.validator.pointer(value, label);
     }
 
-    bool readArrayElementPointer(RuntimeContext& context, std::uint64_t data, int index,
-        std::uint64_t& value, const std::string& label)
+    inline bool readArrayElementPointer(RuntimeContext& context, std::uint64_t data,
+        int index, std::uint64_t& value, const std::string& label)
     {
         if (index < 0 ||
             static_cast<std::uint64_t>(index) >
                 (std::numeric_limits<std::uint64_t>::max)() / sizeof(std::uint64_t))
         {
-            context.validator.report(sdk_validation::Status::Fail, label, "invalid array element address");
+            context.validator.report(sdk_validation::Status::Fail, label,
+                "invalid array element address");
             value = 0;
             return false;
         }
@@ -92,7 +88,8 @@ namespace sdk_runtime
             static_cast<std::uint64_t>(index) * sizeof(std::uint64_t),
             elementAddress, sizeof(std::uint64_t)))
         {
-            context.validator.report(sdk_validation::Status::Fail, label, "invalid array element address");
+            context.validator.report(sdk_validation::Status::Fail, label,
+                "invalid array element address");
             value = 0;
             return false;
         }
@@ -100,53 +97,22 @@ namespace sdk_runtime
         return context.validator.read(elementAddress, value, label);
     }
 
-    bool isValidScreenValue(const FVector& value) noexcept
+    inline bool isValidScreenValue(const FVector& value) noexcept
     {
         return sdk_validation::isFinite(value) &&
-            std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
+            std::isfinite(value.x) && std::isfinite(value.y) &&
+            std::isfinite(value.z);
     }
 
-    void clearEntitySnapshot()
+    inline void clearEntitySnapshot(runtime_state::GameSnapshot& snapshot)
     {
-        allplayer = {};
-        playerCount = 0;
-        GameStatef = 0;
-        GameStatef2 = 0;
-        playerarrayf = 0;
-        playerarrayf2 = 0;
-        owning = 0;
-        LocalPlayers = 0;
-        self = 0;
-        localcontroller = 0;
-        ackpawn = 0;
-        localteam = 0;
-        level = 0;
-        localteamindex = -1;
-
-        std::fill(std::begin(playerStatePointer), std::end(playerStatePointer), 0);
-        std::fill(std::begin(pawnPointer), std::end(pawnPointer), 0);
-        std::fill(std::begin(rootComponentPointer), std::end(rootComponentPointer), 0);
-        std::fill(std::begin(squadComponentPointer), std::end(squadComponentPointer), 0);
-        std::fill(std::begin(squadIndex), std::end(squadIndex), 0);
-        std::fill(std::begin(healthComponentPointer), std::end(healthComponentPointer), 0);
-        std::fill(std::begin(standardMeshPointer), std::end(standardMeshPointer), 0);
-        std::fill(std::begin(embarkMeshPointer), std::end(embarkMeshPointer), 0);
-        std::fill(std::begin(firstPersonMeshPointer), std::end(firstPersonMeshPointer), 0);
-        std::fill(std::begin(positionValid), std::end(positionValid), false);
-        std::fill(std::begin(squadValid), std::end(squadValid), false);
-        std::fill(std::begin(meshCandidateValid), std::end(meshCandidateValid), false);
-        std::fill(std::begin(healthValid), std::end(healthValid), false);
-        std::fill(std::begin(drawed), std::end(drawed), false);
-        std::fill(&head[0][0], &head[0][0] + (kMaxTrackedPlayers * 2), Vec3{});
-        std::fill(&feet[0][0], &feet[0][0] + (kMaxTrackedPlayers * 2), Vec3{});
-        std::fill(std::begin(distancess), std::end(distancess), 0.0);
-        std::fill(std::begin(playerName), std::end(playerName), std::string{});
+        snapshot = runtime_state::GameSnapshot{};
     }
 
-    void reportUnresolvedNativeLayouts(RuntimeContext& context)
+    inline void reportUnresolvedNativeLayouts(RuntimeContext& context)
     {
         context.validator.report(sdk_validation::Status::Unresolved,
-            "ADiscoveryCharacter runtime class", 
+            "ADiscoveryCharacter runtime class",
             "class identity was not validated; DiscoveryCharacter offsets are runtime candidates");
         context.validator.report(sdk_validation::Status::Unresolved,
             "CurrentHealth/MaxHealth",
@@ -162,35 +128,41 @@ namespace sdk_runtime
             "AEmbarkCharacterBase::TeamId and AEmbarkPawn::TeamId are both SDK candidates; no runtime object identity selects one");
     }
 
-    void readCharacterCandidates(RuntimeContext& context, int index,
+    inline void readCharacterCandidates(RuntimeContext& context,
+        runtime_state::GameSnapshot& snapshot, int index,
         std::uint64_t character, const std::string& label)
     {
-        if (index < 0 || index >= static_cast<int>(kMaxTrackedPlayers) ||
+        if (index < 0 || index >= static_cast<int>(runtime_state::kMaxTrackedPlayers) ||
             !sdk_validation::isPlausiblePointer(character))
         {
             return;
         }
 
+        runtime_state::PlayerSnapshot& player =
+            snapshot.players[static_cast<std::size_t>(index)];
+
         std::uint64_t healthComponent{};
-        if (readRequiredPointer(context, character, offsets::ADiscoveryCharacter::HealthComponent,
-            healthComponent, label + ".HealthComponent"))
+        if (readRequiredPointer(context, character,
+            offsets::ADiscoveryCharacter::HealthComponent, healthComponent,
+            label + ".HealthComponent"))
         {
-            healthComponentPointer[index] = healthComponent;
+            player.healthComponent = healthComponent;
         }
 
         std::uint64_t squadComponent{};
-        if (readRequiredPointer(context, character, offsets::ADiscoveryCharacter::SquadComponent,
-            squadComponent, label + ".SquadComponent"))
+        if (readRequiredPointer(context, character,
+            offsets::ADiscoveryCharacter::SquadComponent, squadComponent,
+            label + ".SquadComponent"))
         {
-            squadComponentPointer[index] = squadComponent;
+            player.squadComponent = squadComponent;
             std::int32_t value{};
             if (readField(context, squadComponent, offsets::USquadComponent::SquadIndex,
                 value, label + ".SquadComponent.SquadIndex"))
             {
                 if (value >= 0 && value <= 64)
                 {
-                    squadIndex[index] = value;
-                    squadValid[index] = true;
+                    player.squadIndex = value;
+                    player.squadValid = true;
                     context.validator.report(sdk_validation::Status::Pass,
                         label + ".SquadIndex", std::to_string(value));
                 }
@@ -205,23 +177,25 @@ namespace sdk_runtime
         std::uint64_t standardMesh{};
         std::uint64_t embarkMesh{};
         std::uint64_t firstPersonMesh{};
-        const bool haveStandard = readOptionalPointer(context, character, offsets::ACharacter::Mesh,
-            standardMesh, label + ".ACharacter.Mesh");
-        const bool haveEmbark = readOptionalPointer(context, character, offsets::AEmbarkCharacterBase::EmbarkMesh,
-            embarkMesh, label + ".AEmbarkCharacterBase.EmbarkMesh");
-        const bool haveFirstPerson = readOptionalPointer(context, character, offsets::ADiscoveryCharacter::FirstPersonMesh,
-            firstPersonMesh, label + ".FirstPersonMesh");
-        standardMeshPointer[index] = standardMesh;
-        embarkMeshPointer[index] = embarkMesh;
-        firstPersonMeshPointer[index] = firstPersonMesh;
-        meshCandidateValid[index] = haveStandard || haveEmbark || haveFirstPerson;
+        const bool haveStandard = readOptionalPointer(context, character,
+            offsets::ACharacter::Mesh, standardMesh, label + ".ACharacter.Mesh");
+        const bool haveEmbark = readOptionalPointer(context, character,
+            offsets::AEmbarkCharacterBase::EmbarkMesh, embarkMesh,
+            label + ".AEmbarkCharacterBase.EmbarkMesh");
+        const bool haveFirstPerson = readOptionalPointer(context, character,
+            offsets::ADiscoveryCharacter::FirstPersonMesh, firstPersonMesh,
+            label + ".FirstPersonMesh");
+        player.standardMesh = standardMesh;
+        player.embarkMesh = embarkMesh;
+        player.firstPersonMesh = firstPersonMesh;
+        player.meshCandidateValid = haveStandard || haveEmbark || haveFirstPerson;
 
         context.validator.report(sdk_validation::Status::Unresolved,
             "Mesh selection for " + label,
             "standard 3P, Embark, and first-person candidates require runtime class/usage validation");
     }
 
-    bool resolveValidatedWorld(RuntimeContext& context, std::uint64_t& world)
+    inline bool resolveValidatedWorld(RuntimeContext& context, std::uint64_t& world)
     {
         runtime_parser::ProductionParser parser(context);
         const runtime_parser::ParseResult result = parser.resolveWorld();
@@ -229,29 +203,31 @@ namespace sdk_runtime
         return result.ok();
     }
 
-    void refreshLocalChain(RuntimeContext& context, std::uint64_t world)
+    inline void refreshLocalChain(RuntimeContext& context,
+        runtime_state::GameSnapshot& snapshot, std::uint64_t world)
     {
         if (!readRequiredPointer(context, world, offsets::UWorld::PersistentLevel,
-            level, "UWorld.PersistentLevel"))
+            snapshot.level, "UWorld.PersistentLevel"))
         {
             return;
         }
 
         if (!readRequiredPointer(context, world, offsets::UWorld::OwningGameInstance,
-            owning, "UWorld.OwningGameInstance"))
+            snapshot.owningGameInstance, "UWorld.OwningGameInstance"))
         {
             return;
         }
 
         TArrayHeader localPlayers{};
         std::uint64_t localPlayersAddress{};
-        if (!addOffset(owning, offsets::UGameInstance::LocalPlayers, localPlayersAddress) ||
+        if (!addOffset(snapshot.owningGameInstance, offsets::UGameInstance::LocalPlayers,
+            localPlayersAddress) ||
             !context.validator.arrayHeader(localPlayersAddress, "UGameInstance.LocalPlayers",
                 localPlayers, 64))
         {
             return;
         }
-        LocalPlayers = localPlayers.Data;
+        snapshot.localPlayers = localPlayers.Data;
         if (localPlayers.Num == 0)
         {
             context.validator.report(sdk_validation::Status::Fail,
@@ -259,63 +235,71 @@ namespace sdk_runtime
             return;
         }
 
-        if (!readArrayElementPointer(context, localPlayers.Data, 0, self,
+        if (!readArrayElementPointer(context, localPlayers.Data, 0, snapshot.localPlayer,
             "UGameInstance.LocalPlayers[0]") ||
-            !context.validator.pointer(self, "ULocalPlayer pointer"))
+            !context.validator.pointer(snapshot.localPlayer, "ULocalPlayer pointer"))
         {
             return;
         }
 
-        if (!readRequiredPointer(context, self, offsets::UPlayer::PlayerController,
-            localcontroller, "UPlayer.PlayerController"))
+        if (!readRequiredPointer(context, snapshot.localPlayer,
+            offsets::UPlayer::PlayerController, snapshot.localController,
+            "UPlayer.PlayerController"))
         {
             return;
         }
-        if (!readRequiredPointer(context, localcontroller, offsets::AController::PlayerState,
-            playerStatePointer[0], "AController.PlayerState"))
+        runtime_state::PlayerSnapshot& local = snapshot.players[0];
+        if (!readRequiredPointer(context, snapshot.localController,
+            offsets::AController::PlayerState, local.playerState,
+            "AController.PlayerState"))
         {
             return;
         }
-        if (!readRequiredPointer(context, localcontroller, offsets::AController::Pawn,
-            ackpawn, "AController.Pawn"))
+        if (!readRequiredPointer(context, snapshot.localController,
+            offsets::AController::Pawn, snapshot.localPawn, "AController.Pawn"))
         {
             return;
         }
 
         std::uint64_t controllerCharacter{};
-        if (readRequiredPointer(context, localcontroller, offsets::AController::Character,
-            controllerCharacter, "AController.Character"))
+        if (readRequiredPointer(context, snapshot.localController,
+            offsets::AController::Character, controllerCharacter, "AController.Character"))
         {
-            readCharacterCandidates(context, 0, controllerCharacter, "LocalCharacter");
+            readCharacterCandidates(context, snapshot, 0, controllerCharacter,
+                "LocalCharacter");
         }
         else
         {
-            readCharacterCandidates(context, 0, ackpawn, "LocalPawn candidate");
+            readCharacterCandidates(context, snapshot, 0, snapshot.localPawn,
+                "LocalPawn candidate");
         }
 
-        if (readRequiredPointer(context, ackpawn, offsets::AActor::RootComponent,
-            rootComponentPointer[0], "AActor.RootComponent(local)"))
+        if (readRequiredPointer(context, snapshot.localPawn, offsets::AActor::RootComponent,
+            local.rootComponent, "AActor.RootComponent(local)"))
         {
-            if (readField(context, rootComponentPointer[0], offsets::USceneComponent::RelativeLocation,
-                relativeLocation[0], "USceneComponent.RelativeLocation(local)"))
+            if (readField(context, local.rootComponent,
+                offsets::USceneComponent::RelativeLocation, local.relativeLocation,
+                "USceneComponent.RelativeLocation(local)"))
             {
-                positionValid[0] = isValidScreenValue(relativeLocation[0]);
-                context.validator.report(positionValid[0] ? sdk_validation::Status::Pass : sdk_validation::Status::Fail,
+                local.positionValid = isValidScreenValue(local.relativeLocation);
+                context.validator.report(local.positionValid
+                    ? sdk_validation::Status::Pass : sdk_validation::Status::Fail,
                     "Local RelativeLocation finite",
-                    positionValid[0] ? "finite" : "non-finite");
+                    local.positionValid ? "finite" : "non-finite");
             }
         }
 
-        localteam = squadComponentPointer[0];
-        if (squadValid[0])
+        snapshot.localTeam = local.squadComponent;
+        if (local.squadValid)
         {
-            localteamindex = squadIndex[0];
+            snapshot.localTeamIndex = local.squadIndex;
             context.validator.report(sdk_validation::Status::Pass,
-                "Local SquadIndex", std::to_string(localteamindex));
+                "Local SquadIndex", std::to_string(snapshot.localTeamIndex));
         }
     }
 
-    void refreshPlayerArray(RuntimeContext& context)
+    inline void refreshPlayerArray(RuntimeContext& context,
+        runtime_state::GameSnapshot& snapshot)
     {
         if (!offsets::runtime::ValidatedGameStatePointer.has_value())
         {
@@ -325,87 +309,100 @@ namespace sdk_runtime
             return;
         }
 
-        GameStatef = *offsets::runtime::ValidatedGameStatePointer;
-        if (!context.validator.pointer(GameStatef, "Validated GameState pointer"))
+        snapshot.gameState = *offsets::runtime::ValidatedGameStatePointer;
+        if (!context.validator.pointer(snapshot.gameState, "Validated GameState pointer"))
             return;
-        GameStatef2 = GameStatef;
 
         TArrayHeader players{};
         std::uint64_t playerArrayAddress{};
-        if (!addOffset(GameStatef, offsets::AGameStateBase::PlayerArray, playerArrayAddress) ||
-            !context.validator.arrayHeader(playerArrayAddress, "AGameStateBase.PlayerArray", players, 100000))
+        if (!addOffset(snapshot.gameState, offsets::AGameStateBase::PlayerArray,
+            playerArrayAddress) ||
+            !context.validator.arrayHeader(playerArrayAddress, "AGameStateBase.PlayerArray",
+                players, 100000))
         {
             return;
         }
 
-        playerarrayf = players.Data;
-        playerarrayf2 = playerarrayf;
-        playerCount = (std::min)(players.Num, static_cast<std::int32_t>(kMaxTrackedPlayers));
-        for (int index = 0; index < playerCount; ++index)
-            allplayer.i[allplayer.sum++] = index;
+        snapshot.playerArray = players.Data;
+        snapshot.playerCount = (std::min)(players.Num,
+            static_cast<std::int32_t>(runtime_state::kMaxTrackedPlayers));
+        snapshot.playerListCount = snapshot.playerCount;
+        for (int index = 0; index < snapshot.playerListCount; ++index)
+        {
+            snapshot.playerIndices[static_cast<std::size_t>(index)] = index;
+        }
 
         context.validator.report(sdk_validation::Status::Pass,
-            "PlayerArray count", std::to_string(playerCount));
+            "PlayerArray count", std::to_string(snapshot.playerCount));
     }
 
-    void refreshWorldState(RuntimeContext& context, std::uint64_t world)
+    inline void refreshWorldState(RuntimeContext& context,
+        runtime_state::GameSnapshot& snapshot, std::uint64_t world)
     {
-        clearEntitySnapshot();
-        UWorldf = world;
-        UWorld2f = world;
+        clearEntitySnapshot(snapshot);
+        snapshot.world = world;
+        snapshot.world2 = world;
         reportUnresolvedNativeLayouts(context);
-        refreshLocalChain(context, world);
-        refreshPlayerArray(context);
+        refreshLocalChain(context, snapshot, world);
+        refreshPlayerArray(context, snapshot);
     }
 }
 
-inline void getAllDataloop(RuntimeContext& context)
+inline void getAllDataloop(RuntimeContext& context,
+    runtime_state::RuntimeState& state, WorkerControl& control)
 {
-    while (applicationRunning.load(std::memory_order_acquire))
+    while (!control.stopRequested())
     {
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        if (control.waitFor(std::chrono::milliseconds(500)))
+            break;
 
         std::uint64_t world{};
         if (!sdk_runtime::resolveValidatedWorld(context, world))
         {
-            sdk_runtime::clearEntitySnapshot();
-            sdkWorldReady.store(false);
+            state.updateGame([](runtime_state::GameSnapshot& next) {
+                sdk_runtime::clearEntitySnapshot(next);
+            });
             continue;
         }
 
-        sdkWorldReady.store(true);
-        sdk_runtime::refreshWorldState(context, world);
+        state.updateGame([&](runtime_state::GameSnapshot& next) {
+            sdk_runtime::refreshWorldState(context, next, world);
+            next.worldReady = true;
+        });
     }
 }
 
-inline FVector ProjectWorldToScreen(const FVector& worldLocation)
+inline FVector ProjectWorldToScreen(const runtime_state::CameraSnapshot& camera,
+    const runtime_state::ScreenMetrics& screen, const FVector& worldLocation)
 {
-    if (!cameraReady.load() || !sdk_validation::isFinite(worldLocation) ||
-        !sdk_validation::isFinite(ViewInfo.Location) ||
-        !std::isfinite(ViewInfo.FOV) || ViewInfo.FOV <= 1.0f || ViewInfo.FOV >= 179.0f)
+    if (!camera.ready || !screen.valid || !sdk_validation::isFinite(worldLocation) ||
+        !sdk_validation::isFinite(camera.viewInfo.Location) ||
+        !std::isfinite(camera.viewInfo.FOV) || camera.viewInfo.FOV <= 1.0f ||
+        camera.viewInfo.FOV >= 179.0f)
     {
         return {};
     }
 
-    const FVector axisX(tempMatrix.m[0][0], tempMatrix.m[0][1], tempMatrix.m[0][2]);
-    const FVector axisY(tempMatrix.m[1][0], tempMatrix.m[1][1], tempMatrix.m[1][2]);
-    const FVector axisZ(tempMatrix.m[2][0], tempMatrix.m[2][1], tempMatrix.m[2][2]);
-    const FVector delta = worldLocation - ViewInfo.Location;
+    const FVector axisX(camera.matrix.m[0][0], camera.matrix.m[0][1], camera.matrix.m[0][2]);
+    const FVector axisY(camera.matrix.m[1][0], camera.matrix.m[1][1], camera.matrix.m[1][2]);
+    const FVector axisZ(camera.matrix.m[2][0], camera.matrix.m[2][1], camera.matrix.m[2][2]);
+    const FVector delta = worldLocation - camera.viewInfo.Location;
     const FVector transformed(delta.Dot(axisY), delta.Dot(axisZ), delta.Dot(axisX));
     if (transformed.z <= 0.001)
         return {};
 
-    const double centerX = screenWidth / 2.0;
-    const double centerY = screenHeight / 2.0;
-    const double focalLength = centerY / std::tan(static_cast<double>(ViewInfo.FOV) * M_PI / 360.0);
+    const double centerX = screen.width / 2.0;
+    const double centerY = screen.height / 2.0;
+    const double focalLength = centerY /
+        std::tan(static_cast<double>(camera.viewInfo.FOV) * M_PI / 360.0);
     if (!std::isfinite(focalLength))
         return {};
 
-    FVector screen{};
-    screen.x = centerX + transformed.x * focalLength / transformed.z;
-    screen.y = centerY - transformed.y * focalLength / transformed.z;
-    screen.z = transformed.z;
-    return sdk_validation::isFinite(screen) ? screen : FVector{};
+    FVector projected{};
+    projected.x = centerX + transformed.x * focalLength / transformed.z;
+    projected.y = centerY - transformed.y * focalLength / transformed.z;
+    projected.z = transformed.z;
+    return sdk_validation::isFinite(projected) ? projected : FVector{};
 }
 
 inline void printViewInfo(const FMinimalViewInfo& value)
@@ -417,81 +414,105 @@ inline void printViewInfo(const FMinimalViewInfo& value)
     std::cout << "Camera FOV: " << value.FOV << std::endl;
 }
 
-inline void getMatrix(RuntimeContext& context)
+inline void getMatrix(RuntimeContext& context,
+    runtime_state::RuntimeState& state, WorkerControl& control)
 {
-    while (applicationRunning.load(std::memory_order_acquire))
+    while (!control.stopRequested())
     {
         if (!offsets::runtime::ValidatedCameraManagerPointer.has_value())
         {
-            cameraReady.store(false);
+            state.updateCamera([](runtime_state::CameraSnapshot& next) {
+                next = runtime_state::CameraSnapshot{};
+            });
             context.validator.report(sdk_validation::Status::Unresolved,
-                "CameraCache/POV", 
+                "CameraCache/POV",
                 "no validated APlayerCameraManager pointer was supplied; old controller/camera offsets are not used");
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            if (control.waitFor(std::chrono::milliseconds(500)))
+                break;
             continue;
         }
 
-        viewview = *offsets::runtime::ValidatedCameraManagerPointer;
-        if (!context.validator.pointer(viewview, "Validated APlayerCameraManager pointer"))
+        const std::uint64_t cameraManager =
+            *offsets::runtime::ValidatedCameraManagerPointer;
+        if (!context.validator.pointer(cameraManager,
+            "Validated APlayerCameraManager pointer"))
         {
-            cameraReady.store(false);
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            state.updateCamera([](runtime_state::CameraSnapshot& next) {
+                next = runtime_state::CameraSnapshot{};
+            });
+            if (control.waitFor(std::chrono::milliseconds(500)))
+                break;
             continue;
         }
 
         std::uint64_t pov{};
-        if (!sdk_runtime::addOffset(viewview,
+        if (!sdk_runtime::addOffset(cameraManager,
             offsets::APlayerCameraManager::ViewTarget + offsets::FTViewTarget::POV, pov))
         {
-            cameraReady.store(false);
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            state.updateCamera([](runtime_state::CameraSnapshot& next) {
+                next = runtime_state::CameraSnapshot{};
+            });
+            if (control.waitFor(std::chrono::milliseconds(500)))
+                break;
             continue;
         }
 
         FVector location{};
         FRotator rotation{};
         float fov{};
-        const bool locationRead = sdk_runtime::readField(context, pov, offsets::FMinimalViewInfo::Location,
-            location, "FMinimalViewInfo.Location");
-        const bool rotationRead = sdk_runtime::readField(context, pov, offsets::FMinimalViewInfo::Rotation,
-            rotation, "FMinimalViewInfo.Rotation");
-        const bool fovRead = sdk_runtime::readField(context, pov, offsets::FMinimalViewInfo::FOV,
-            fov, "FMinimalViewInfo.FOV");
+        const bool locationRead = sdk_runtime::readField(context, pov,
+            offsets::FMinimalViewInfo::Location, location, "FMinimalViewInfo.Location");
+        const bool rotationRead = sdk_runtime::readField(context, pov,
+            offsets::FMinimalViewInfo::Rotation, rotation, "FMinimalViewInfo.Rotation");
+        const bool fovRead = sdk_runtime::readField(context, pov,
+            offsets::FMinimalViewInfo::FOV, fov, "FMinimalViewInfo.FOV");
 
-        if (!locationRead || !rotationRead || !fovRead || !sdk_validation::isFinite(location) ||
-            !std::isfinite(rotation.pitch) || !std::isfinite(rotation.Yaw) ||
-            !std::isfinite(rotation.Roll) || !std::isfinite(fov) || fov <= 1.0f || fov >= 179.0f)
+        if (!locationRead || !rotationRead || !fovRead ||
+            !sdk_validation::isFinite(location) || !std::isfinite(rotation.pitch) ||
+            !std::isfinite(rotation.Yaw) || !std::isfinite(rotation.Roll) ||
+            !std::isfinite(fov) || fov <= 1.0f || fov >= 179.0f)
         {
-            cameraReady.store(false);
+            state.updateCamera([](runtime_state::CameraSnapshot& next) {
+                next = runtime_state::CameraSnapshot{};
+            });
             context.validator.report(sdk_validation::Status::Fail,
                 "Camera POV values", "read failed or values are not finite/sane");
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            if (control.waitFor(std::chrono::milliseconds(100)))
+                break;
             continue;
         }
 
-        ViewInfo.Location = location;
-        ViewInfo.Rotation = rotation;
-        ViewInfo.FOV = fov;
-        tempMatrix = Matrix(FVector(rotation.pitch, rotation.Yaw, rotation.Roll), location);
-        cameraReady.store(true);
+        runtime_state::CameraSnapshot next{};
+        next.cameraManager = cameraManager;
+        next.viewInfo.Location = location;
+        next.viewInfo.Rotation = rotation;
+        next.viewInfo.FOV = fov;
+        next.matrix = Matrix(FVector(rotation.pitch, rotation.Yaw, rotation.Roll), location);
+        next.ready = true;
+        state.publishCamera(std::move(next));
         context.validator.report(sdk_validation::Status::Pass,
             "Camera POV values", "Location/Rotation/FOV validated through ViewTarget.POV");
-        std::this_thread::sleep_for(std::chrono::milliseconds(25));
+        if (control.waitFor(std::chrono::milliseconds(25)))
+            break;
     }
 }
 
-inline std::string get_name_from_fstring(RuntimeContext& context, int index)
+inline std::string get_name_from_fstring(RuntimeContext& context,
+    const runtime_state::GameSnapshot& snapshot, int index)
 {
-    if (index < 0 || index >= static_cast<int>(kMaxTrackedPlayers) ||
-        !sdk_validation::isPlausiblePointer(playerStatePointer[index]))
+    if (index < 0 || index >= static_cast<int>(runtime_state::kMaxTrackedPlayers) ||
+        !sdk_validation::isPlausiblePointer(
+            snapshot.players[static_cast<std::size_t>(index)].playerState))
     {
         return {};
     }
 
+    const std::uint64_t playerState =
+        snapshot.players[static_cast<std::size_t>(index)].playerState;
     FString nameHeader{};
     std::uint64_t nameHeaderAddress{};
-    if (!sdk_runtime::addOffset(playerStatePointer[index],
-        offsets::APlayerState::PlayerNamePrivate, nameHeaderAddress) ||
+    if (!sdk_runtime::addOffset(playerState, offsets::APlayerState::PlayerNamePrivate,
+        nameHeaderAddress) ||
         !context.validator.fstringHeader(nameHeaderAddress,
             "APlayerState.PlayerNamePrivate", nameHeader, 256))
     {
@@ -513,13 +534,8 @@ inline std::string get_name_from_fstring(RuntimeContext& context, int index)
                 "PlayerName data", "invalid character address");
             return {};
         }
-        if (!context.validator.read(
-            characterAddress,
-            character,
-            "PlayerName data"))
-        {
+        if (!context.validator.read(characterAddress, character, "PlayerName data"))
             return {};
-        }
         if (character == L'\0')
             break;
         wide.push_back(character);
@@ -528,10 +544,16 @@ inline std::string get_name_from_fstring(RuntimeContext& context, int index)
     if (wide.empty())
         return {};
 
-    const int required = WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
-        nullptr, 0, nullptr, nullptr);
+    const int required = WideCharToMultiByte(CP_UTF8, 0, wide.data(),
+        static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
     if (required <= 0)
-        return std::string(wide.begin(), wide.end());
+    {
+        std::string fallback;
+        fallback.reserve(wide.size());
+        for (const wchar_t character : wide)
+            fallback.push_back(static_cast<char>(character));
+        return fallback;
+    }
 
     std::string utf8(static_cast<std::size_t>(required), '\0');
     WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
@@ -543,75 +565,98 @@ inline void draw_skeleton(RuntimeContext& context, int index)
 {
     (void)index;
     context.validator.report(sdk_validation::Status::Unresolved,
-        "Skeleton/box ESP", 
+        "Skeleton/box ESP",
         "disabled until native BoneArray/CachedBoneArray and ComponentToWorld are runtime-validated");
 }
 
-inline void cheat(RuntimeContext& context)
+inline void cheat(RuntimeContext& context, runtime_state::RuntimeState& state)
 {
     ShowFPS();
-    if (*(AimAssist::i().relativeFOV))
-        drawFov(AimAssist::i().fov->x);
-
-    if (playerCount <= 0 || playerarrayf == 0)
-        return;
-
-    const int count = (std::min)(allplayer.sum, static_cast<int>(kMaxTrackedPlayers));
-    for (int listIndex = 0; listIndex < count; ++listIndex)
+    state.refreshScreenMetrics();
+    const auto screen = state.screenMetrics();
+    if (screen && AimAssist::i().relativeFOV != nullptr &&
+        *AimAssist::i().relativeFOV && AimAssist::i().fov != nullptr)
     {
-        const int index = allplayer.i[listIndex];
-        if (index < 0 || index >= static_cast<int>(kMaxTrackedPlayers))
-            continue;
-
-        drawed[index] = false;
-        head[index][1] = {};
-        feet[index][1] = {};
-        healthValid[index] = false;
-
-        std::uint64_t playerState{};
-        const std::string playerStateLabel =
-            "AGameStateBase.PlayerArray[" + std::to_string(index) + "]";
-        if (!sdk_runtime::readArrayElementPointer(context, playerarrayf, index, playerState,
-            playerStateLabel) || !context.validator.pointer(playerState, playerStateLabel))
-        {
-            continue;
-        }
-        playerStatePointer[index] = playerState;
-
-        if (!sdk_runtime::readRequiredPointer(context, playerState, offsets::APlayerState::PawnPrivate,
-            pawnPointer[index], "APlayerState.PawnPrivate[" + std::to_string(index) + "]"))
-        {
-            continue;
-        }
-
-        if (sdk_runtime::readRequiredPointer(context, pawnPointer[index], offsets::AActor::RootComponent,
-            rootComponentPointer[index], "AActor.RootComponent[" + std::to_string(index) + "]"))
-        {
-            if (sdk_runtime::readField(context, rootComponentPointer[index], offsets::USceneComponent::RelativeLocation,
-                relativeLocation[index], "USceneComponent.RelativeLocation[" + std::to_string(index) + "]"))
-            {
-                positionValid[index] = sdk_runtime::isValidScreenValue(relativeLocation[index]);
-                context.validator.report(positionValid[index] ? sdk_validation::Status::Pass : sdk_validation::Status::Fail,
-                    "RelativeLocation finite[" + std::to_string(index) + "]",
-                    positionValid[index] ? "finite" : "non-finite");
-            }
-        }
-
-        sdk_runtime::readCharacterCandidates(context, index, pawnPointer[index],
-            "Player[" + std::to_string(index) + "]");
-
-        if (ESP::i().isPlayername != nullptr && *ESP::i().isPlayername)
-            playerName[index] = get_name_from_fstring(context, index);
-
-        // Current health is deliberately not substituted with HealthMin,
-        // HealthMax, or StartingHealth.  Without the GAS AttributeSet lookup,
-        // health-based filtering and health bars remain disabled.
-        context.validator.report(sdk_validation::Status::Unresolved,
-            "Health-based ESP", "current/max health are unavailable without the validated GAS AttributeSet chain");
-
-        // No native bone read is allowed here.  This keeps the old mesh/bone
-        // offsets from silently producing false geometry or aim targets.
-        if (ESP::i().isSkeleton != nullptr && *ESP::i().isSkeleton)
-            draw_skeleton(context, index);
+        drawFov(static_cast<float>(AimAssist::i().fov->x), *screen);
     }
+
+    runtime_state::RenderSnapshot render{};
+    const auto currentGame = state.gameSnapshot();
+    if (!currentGame)
+    {
+        state.publishRender(std::move(render));
+        return;
+    }
+
+    state.updateGame([&](runtime_state::GameSnapshot& game) {
+        render.playerCount = game.playerCount;
+        if (game.playerCount <= 0 || game.playerArray == 0)
+            return;
+
+        const int count = (std::min)(game.playerListCount,
+            static_cast<std::int32_t>(runtime_state::kMaxTrackedPlayers));
+        for (int listIndex = 0; listIndex < count; ++listIndex)
+        {
+            const int index = game.playerIndices[static_cast<std::size_t>(listIndex)];
+            if (index < 0 || index >= static_cast<int>(runtime_state::kMaxTrackedPlayers))
+                continue;
+
+            runtime_state::PlayerSnapshot& player =
+                game.players[static_cast<std::size_t>(index)];
+            player = runtime_state::PlayerSnapshot{};
+            runtime_state::RenderPlayerSnapshot& renderPlayer =
+                render.players[static_cast<std::size_t>(index)];
+
+            const std::string playerStateLabel =
+                "AGameStateBase.PlayerArray[" + std::to_string(index) + "]";
+            if (!sdk_runtime::readArrayElementPointer(context, game.playerArray, index,
+                player.playerState, playerStateLabel) ||
+                !context.validator.pointer(player.playerState, playerStateLabel))
+            {
+                continue;
+            }
+
+            if (!sdk_runtime::readRequiredPointer(context, player.playerState,
+                offsets::APlayerState::PawnPrivate, player.pawn,
+                "APlayerState.PawnPrivate[" + std::to_string(index) + "]"))
+            {
+                continue;
+            }
+
+            if (sdk_runtime::readRequiredPointer(context, player.pawn,
+                offsets::AActor::RootComponent, player.rootComponent,
+                "AActor.RootComponent[" + std::to_string(index) + "]"))
+            {
+                if (sdk_runtime::readField(context, player.rootComponent,
+                    offsets::USceneComponent::RelativeLocation, player.relativeLocation,
+                    "USceneComponent.RelativeLocation[" + std::to_string(index) + "]"))
+                {
+                    player.positionValid = sdk_runtime::isValidScreenValue(
+                        player.relativeLocation);
+                    context.validator.report(player.positionValid
+                        ? sdk_validation::Status::Pass : sdk_validation::Status::Fail,
+                        "RelativeLocation finite[" + std::to_string(index) + "]",
+                        player.positionValid ? "finite" : "non-finite");
+                }
+            }
+
+            sdk_runtime::readCharacterCandidates(context, game, index, player.pawn,
+                "Player[" + std::to_string(index) + "]");
+
+            if (ESP::i().isPlayername != nullptr && *ESP::i().isPlayername)
+                player.playerName = get_name_from_fstring(context, game, index);
+
+            context.validator.report(sdk_validation::Status::Unresolved,
+                "Health-based ESP",
+                "current/max health are unavailable without the validated GAS AttributeSet chain");
+
+            if (ESP::i().isSkeleton != nullptr && *ESP::i().isSkeleton)
+                draw_skeleton(context, index);
+
+            // Native bone fields are intentionally unresolved; preserve the
+            // previous fail-closed behavior by leaving renderPlayer.drawn false.
+            renderPlayer.drawn = false;
+        }
+    });
+    state.publishRender(std::move(render));
 }

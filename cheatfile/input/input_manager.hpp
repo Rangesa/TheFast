@@ -45,12 +45,9 @@ private:
     std::unique_ptr<IInputBackend> backend_;
     CoalescingMoveQueue queue_;
     std::thread writer_;
+    bool initialized_{};
     bool stopRequested_{true};
     bool inFlight_{};
 };
-
-[[nodiscard]] InputManager& globalInput();
-bool initializeGlobalInput(const InputBackendConfig& config);
-void shutdownGlobalInput();
 
 } // namespace input

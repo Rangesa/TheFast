@@ -84,7 +84,7 @@ InputCliOptions parseInputCommandLine(int argc, char** argv)
             index = 2;
         }
         else if (command == "replay" || command == "memory-tests" ||
-            command == "all-tests")
+            command == "runtime-tests" || command == "all-tests")
         {
             // Memory command parsing is owned by the application/test entry
             // point.  Keep input parsing composable when both command
@@ -199,7 +199,9 @@ void printInputHelp()
         << "          [--serial-timeout-ms N] [--no-identity]\n"
         << "          [--suppress-echo] [--no-reconnect]\n"
         << "  tmz.exe input-test --input-backend makcu --serial-port COM3\n"
-        << "  tmz.exe input-tests\n";
+        << "  tmz.exe input-tests\n"
+        << "  tmz.exe runtime-tests\n"
+        << "  tmz.exe all-tests\n";
 }
 
 int runInputDiagnostic(const InputCliOptions& options)

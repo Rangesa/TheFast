@@ -12,6 +12,7 @@ namespace memory
         Application,
         Replay,
         MemoryTests,
+        RuntimeTests,
         AllTests,
         Help,
         Invalid,

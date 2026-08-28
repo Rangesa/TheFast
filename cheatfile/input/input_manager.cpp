@@ -20,17 +20,30 @@ bool InputManager::initialize(std::unique_ptr<IInputBackend> backend)
     if (!backend)
         return false;
 
-    const bool initialized = backend->initialize();
+    if (!backend->initialize())
+    {
+        backend->shutdown();
+        return false;
+    }
     {
         std::lock_guard<std::mutex> lock(mutex_);
         backend_ = std::move(backend);
         queue_.clear();
         stopRequested_ = false;
+        initialized_ = true;
         inFlight_ = false;
     }
-    writer_ = std::thread(&InputManager::writerLoop, this);
+    try
+    {
+        writer_ = std::thread(&InputManager::writerLoop, this);
+    }
+    catch (...)
+    {
+        shutdown();
+        return false;
+    }
     workCondition_.notify_one();
-    return initialized;
+    return true;
 }
 
 void InputManager::shutdown()
@@ -39,6 +52,7 @@ void InputManager::shutdown()
         std::lock_guard<std::mutex> lock(mutex_);
         stopRequested_ = true;
         queue_.clear();
+        initialized_ = false;
     }
     workCondition_.notify_all();
     if (writer_.joinable())
@@ -58,7 +72,7 @@ void InputManager::shutdown()
 bool InputManager::moveRelative(std::int32_t dx, std::int32_t dy)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!backend_)
+    if (!initialized_ || !backend_)
         return false;
     const InputCapabilities deviceCapabilities = backend_->capabilities();
     if (!deviceCapabilities.relativeMove)
@@ -134,22 +148,6 @@ void InputManager::writerLoop()
     std::lock_guard<std::mutex> lock(mutex_);
     inFlight_ = false;
     idleCondition_.notify_all();
-}
-
-InputManager& globalInput()
-{
-    static InputManager manager;
-    return manager;
-}
-
-bool initializeGlobalInput(const InputBackendConfig& config)
-{
-    return globalInput().initialize(config);
-}
-
-void shutdownGlobalInput()
-{
-    globalInput().shutdown();
 }
 
 } // namespace input

@@ -60,6 +60,11 @@ namespace memory
                 options.command = MemoryCommand::MemoryTests;
                 index = 2;
             }
+            else if (command == "runtime-tests")
+            {
+                options.command = MemoryCommand::RuntimeTests;
+                index = 2;
+            }
             else if (command == "all-tests")
             {
                 options.command = MemoryCommand::AllTests;
@@ -141,6 +146,9 @@ namespace memory
             << "  --snapshot-file <path>\n"
             << "  --process-name <name>\n"
             << "  --memory-vmm-arg <argument>\n"
+            << "  tmz.exe memory-tests\n"
+            << "  tmz.exe runtime-tests\n"
+            << "  tmz.exe all-tests\n"
             << "  tmz.exe replay --memory-backend snapshot --snapshot-file <path>\n";
     }
 }

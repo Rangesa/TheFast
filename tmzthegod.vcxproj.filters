@@ -78,6 +78,9 @@
     <ClCompile Include="Source.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="cheatfile\application.cpp">
+      <Filter>Header Files\cheatfile</Filter>
+    </ClCompile>
     <ClCompile Include="cheatfile\input\backends.cpp">
       <Filter>Header Files\cheatfile\input</Filter>
     </ClCompile>
@@ -133,6 +136,15 @@
       <Filter>Header Files\cheatfile\memory</Filter>
     </ClCompile>
     <ClCompile Include="cheatfile\runtime_parser.cpp">
+      <Filter>Header Files\cheatfile</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\runtime_state.cpp">
+      <Filter>Header Files\cheatfile</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\runtime_tests.cpp">
+      <Filter>Header Files\cheatfile</Filter>
+    </ClCompile>
+    <ClCompile Include="cheatfile\worker_group.cpp">
       <Filter>Header Files\cheatfile</Filter>
     </ClCompile>
     <ClCompile Include="Dependencies\imgui-sfml\include\imgui.cpp">
@@ -317,7 +329,7 @@
     <ClInclude Include="cheatfile\decrypt.hpp">
       <Filter>Header Files\cheatfile</Filter>
     </ClInclude>
-    <ClInclude Include="cheatfile\global.h">
+    <ClInclude Include="cheatfile\application.hpp">
       <Filter>Header Files\cheatfile</Filter>
     </ClInclude>
     <ClInclude Include="cheatfile\kmbox.hpp">
@@ -408,6 +420,15 @@
       <Filter>Header Files\cheatfile</Filter>
     </ClInclude>
     <ClInclude Include="cheatfile\runtime_parser.hpp">
+      <Filter>Header Files\cheatfile</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\runtime_state.hpp">
+      <Filter>Header Files\cheatfile</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\runtime_tests.hpp">
+      <Filter>Header Files\cheatfile</Filter>
+    </ClInclude>
+    <ClInclude Include="cheatfile\worker_group.hpp">
       <Filter>Header Files\cheatfile</Filter>
     </ClInclude>
     <ClInclude Include="util\vmmdll\FileH.hpp">
